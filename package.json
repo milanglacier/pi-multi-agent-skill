@@ -31,5 +31,8 @@
     "skills": [
       "./skills"
     ]
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0"
   }
 }

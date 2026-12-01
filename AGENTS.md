@@ -70,4 +70,5 @@ and the outcome to preserve, not a step-by-step patch.
   A stuck runner is not killed automatically. An `abort` that reaches pi
   before the agent starts is ignored until the settle deadline.
 - **Tests.** `make check` runs the suite on the current Python.
-  `make check-full` also runs it on Python 3.9.
+  `make check-full` also runs it on Python 3.9. `make e2e` runs the e2e
+  tests against the real pi.

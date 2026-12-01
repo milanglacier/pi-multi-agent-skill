@@ -27,6 +27,8 @@ jobs:
           node -e 'const version = require("./package.json").version; if (process.env.GITHUB_REF_NAME !== `v${version}`) { throw new Error("The tag must match the package version."); }'
       - name: Run tests
         run: python -m unittest discover tests
+      - name: Run e2e tests
+        run: make e2e
       - name: Publish the package
         run: |
           version=$(node -p 'require("./package.json").version')

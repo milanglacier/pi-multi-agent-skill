@@ -13,6 +13,9 @@ venv/
 .coverage
 htmlcov/
 
+# Node, for the e2e tests
+node_modules/
+
 # Editor temporary files
 *.swp
 *.swo
