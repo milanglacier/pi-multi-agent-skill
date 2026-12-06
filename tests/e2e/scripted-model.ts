@@ -1,14 +1,13 @@
 /**
- * Pi extension for the e2e tests: a model that runs offline and answers from a
- * script instead of calling a provider.
+ * Pi extension for the e2e tests. Both `e2e/default` and `e2e/scripted` answer
+ * from a script without calling a provider.
  *
- * It registers the model `e2e/scripted`. When the latest user message starts
- * with `bash: CMD`, the model calls the bash tool with CMD. When it is
- * `dialog`, the model calls the `e2e_dialog` tool, which opens a confirm
- * dialog. Otherwise the model replies with a JSON report of what the agent
- * received: the user messages, the tool results, the active tools, the
- * thinking level and the system prompt. The tests read the report to check
- * that the options multi_agent.py passes to pi take effect.
+ * When the latest user message starts with `bash: CMD`, the model calls the
+ * bash tool with CMD. When the message is `dialog`, the model calls the
+ * `e2e_dialog` tool to open a confirm dialog. Otherwise the model replies with
+ * a JSON report of the user messages, tool results, active tools, thinking
+ * level and system prompt. The tests read the report to check that the
+ * options multi_agent.py passes to pi take effect.
  */
 
 import {
@@ -48,7 +47,11 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
-	const core = createFauxCore({ provider: "e2e", models: [{ id: "scripted" }] });
+	const models = [
+		{ id: "default", name: "Default" },
+		{ id: "scripted", name: "Scripted" },
+	];
+	const core = createFauxCore({ provider: "e2e", models });
 	const respond = (context: { messages: Message[] }) => {
 		const messages = context.messages;
 		const last = messages[messages.length - 1];
@@ -77,17 +80,14 @@ export default function (pi: ExtensionAPI) {
 		baseUrl: "http://localhost",
 		apiKey: "unused",
 		api: core.api,
-		models: [
-			{
-				id: "scripted",
-				name: "Scripted",
-				reasoning: true,
-				input: ["text"],
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-				contextWindow: 100000,
-				maxTokens: 1000,
-			},
-		],
+		models: models.map((model) => ({
+			...model,
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 100000,
+			maxTokens: 1000,
+		})),
 		streamSimple: (model, context, options) => {
 			core.setResponses([respond]);
 			return core.streamSimple(model, context, options);

@@ -5,8 +5,8 @@ session files that the scripts rely on. Run them with `make e2e`, which
 installs the pi version pinned in package-lock.json.
 
 pi runs with temporary HOME, agent, state and project directories, so the
-user's settings, extensions and skills are not loaded. The model is the
-scripted one in scripted-model.ts, so no provider is called.
+user's settings, extensions and skills are not loaded. The models in
+scripted-model.ts answer without calling a provider.
 """
 
 import json
@@ -25,6 +25,7 @@ MULTI_AGENT = os.path.join(SCRIPTS, "multi_agent.py")
 USAGE = os.path.join(SCRIPTS, "usage.py")
 PI = os.path.join(ROOT, "node_modules", ".bin", "pi")
 MODEL = "e2e/scripted"
+DEFAULT_MODEL_ID = "default"
 FOOTER = "\n\n--- multi-agent ---\n"
 # A run takes about a second. The limits only keep a broken pi from hanging
 # the suite; `wait` gets less time than the command that runs it.
@@ -52,7 +53,7 @@ E2E-REPLACE-MARKER
 
 def setUpModule():
     if not os.path.exists(PI):
-        raise RuntimeError(f"{PI} is missing; run `npm ci` or `make e2e`")
+        raise RuntimeError(f"{PI} is missing; run `make e2e`")
 
 
 def wait_until(predicate, timeout=COMMAND_TIMEOUT_S, interval=0.1):
@@ -66,7 +67,8 @@ def wait_until(predicate, timeout=COMMAND_TIMEOUT_S, interval=0.1):
 
 class E2ETest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="multi-agent-e2e-")
+        # Keep the Unix socket path short even when TMPDIR is long.
+        self.tmp = tempfile.mkdtemp(prefix="multi-agent-e2e-", dir="/tmp")
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         home = os.path.join(self.tmp, "home")
         self.agent_dir = os.path.join(self.tmp, "agent")
@@ -84,22 +86,19 @@ class E2ETest(unittest.TestCase):
             REPLACE_PROFILE,
         )
         self.write(os.path.join(self.project, "AGENTS.md"), "E2E-CONTEXT-MARKER\n")
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if not k.startswith(("PI_", "HERDR_", "XDG_"))
-        }
-        env.update(
-            {
-                "HOME": home,
-                "XDG_STATE_HOME": os.path.join(self.tmp, "state"),
-                "PI_CODING_AGENT_DIR": self.agent_dir,
-                "PI_MULTI_AGENT_PI_BIN": PI,
-                "PI_OFFLINE": "1",
-                "PWD": self.project,
-            }
+        self.write(
+            os.path.join(self.agent_dir, "settings.json"),
+            json.dumps({"defaultProvider": "e2e", "defaultModel": DEFAULT_MODEL_ID}),
         )
-        self.env = env
+        self.env = {
+            "PATH": os.environ.get("PATH", os.defpath),
+            "HOME": home,
+            "XDG_STATE_HOME": os.path.join(self.tmp, "state"),
+            "PI_CODING_AGENT_DIR": self.agent_dir,
+            "PI_MULTI_AGENT_PI_BIN": PI,
+            "PI_OFFLINE": "1",
+            "PWD": self.project,
+        }
         # Stops background jobs that a failed test left running.
         self.addCleanup(self.cli, "kill", "--all")
 
@@ -164,6 +163,9 @@ class E2ETest(unittest.TestCase):
         self.assertNotIn("bash", report["tools"])
 
     def test_run_options_reach_pi(self):
+        _, default_fields = self.run_job("hello")
+        self.assertEqual(default_fields["model"], f"e2e/{DEFAULT_MODEL_ID}")
+
         report, fields = self.run_job("--model", MODEL, "--thinking", "low", "hello")
         self.assertEqual(fields["model"], MODEL)
         self.assertEqual(fields["profile"], "general-purpose")

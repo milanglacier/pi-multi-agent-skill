@@ -11,11 +11,9 @@ check-full: check
 
 # Runs the scripts against the pi version in package-lock.json, to catch Pi
 # releases that break the pi flags, RPC protocol or session files they use.
-e2e: node_modules/.package-lock.json
+e2e:
+	npm ci --include=dev
 	python3 -m unittest discover -s tests/e2e
-
-node_modules/.package-lock.json: package-lock.json
-	npm ci
 
 token-count:
 	python3 scripts/count_tokens.py
